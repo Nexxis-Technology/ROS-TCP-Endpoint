@@ -116,13 +116,18 @@ class RosSubscriber(RosReceiver):
                     self.get_logger().warn(
                         f"Publisher QoS did not match for {self.topic}, recreating subscription"
                     )
-                    self.destroy_subscription(self.subscription)
+                    # Mute the old subscription instead of destroying it: the executor may
+                    # already have a read queued for it, and on Humble a read of a destroyed
+                    # subscription raises InvalidHandle and leaves this node's callback group
+                    # locked (rclpy#1147, fixed upstream by #1150, not backported to Humble).
+                    # destroy_node() in unregister() cleans it up.
+                    self.subscription.callback = lambda _msg: None
                     qos_profile = self.get_matched_qos(self.topic, self.queue_size)
                     self.subscription = self.create_subscription(
                         self.msg, self.topic, self.send, qos_profile
                     )
                     self.current_qos = new_qos
-                self.destroy_timer(self.check_qos_timer)
-                self.check_qos_timer = None
+                # Cancel, don't destroy: same race as above. unregister() destroys it.
+                self.check_qos_timer.cancel()
         except Exception as e:
             self.get_logger().debug(f"QoS check failed for {self.topic}: {e}")

@@ -19,6 +19,7 @@ import sys
 import threading
 import importlib
 
+from rclpy.exceptions import InvalidHandle
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.executors import MultiThreadedExecutor
@@ -164,7 +165,13 @@ class TcpServer(Node):
             executor.add_node(ros_node)
 
         self.executor = executor
-        executor.spin()
+        while rclpy.ok(context=executor.context):
+            try:
+                executor.spin_once()
+            except InvalidHandle as error:
+                # unregister_node() destroys nodes the executor may still be reading from.
+                # On Humble that raises here (rclpy#1147); skip it rather than kill the endpoint.
+                self.logwarn("Executor skipped a destroyed entity: {}".format(error))
 
     def unregister_node(self, old_node):
         if old_node is not None:
