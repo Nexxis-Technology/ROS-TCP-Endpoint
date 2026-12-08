@@ -87,7 +87,7 @@ class RosSubscriber(RosReceiver):
                 qos_profile.reliability = source_qos.reliability
                 qos_profile.durability = source_qos.durability
                 self.get_logger().info(
-                    f"Matched QoS for {topic}: reliability={source_qos.reliability}, durability={source_qos.durability}"
+                    f"Matched QoS for {topic}: reliability={source_qos.reliability.name}, durability={source_qos.durability.name}"
                 )
                 return qos_profile
             else:
